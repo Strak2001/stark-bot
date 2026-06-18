@@ -1,3 +1,8 @@
+const http = require('http');
+http.createServer((req, res) => {
+   res.write("Le bot est en ligne !");
+   res.end();
+}).listen(process.env.PORT || 3000);
 const { Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const fs = require('fs');
 require('dotenv').config();
