@@ -3,6 +3,7 @@ http.createServer((req, res) => {
    res.write("Le bot est en ligne !");
    res.end();
 }).listen(process.env.PORT || 3000);
+
 const { Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const fs = require('fs');
 require('dotenv').config();
@@ -81,22 +82,17 @@ async function updateRanksAndTop10(guild, triggerMessage = null) {
         if (targetRole.id && !member.roles.cache.has(targetRole.id)) {
             const rolesToRemove = ROLES_EVOLUTION.map(r => r.id).filter(id => id !== targetRole.id);
             
-            // On vérifie si le membre avait déjà un des anciens rôles pour éviter d'envoyer un message au tout premier message envoyé sur le serveur
             const hadPreviousRole = member.roles.cache.some(r => rolesToRemove.includes(r.id));
 
             await member.roles.remove(rolesToRemove).catch(() => null);
             await member.roles.add(targetRole.id).catch(() => null);
 
-            // Si on a passé un message textuel en paramètre et que le joueur a vraiment évolué (pas son premier message à 0.5 XP)
             if (triggerMessage && triggerMessage.author.id === userData.userId && hadPreviousRole) {
-                // Choisir une phrase au hasard
                 const randomPhrase = LEVEL_UP_PHRASES[Math.floor(Math.random() * LEVEL_UP_PHRASES.length)];
-                // Remplacer les étiquettes par les vraies valeurs
                 const formattedMessage = randomPhrase
                     .replace("<@USER>", `<@${userData.userId}>`)
                     .replace("RANK", targetRole.name);
                 
-                // Envoyer le message de félicitations dans le salon
                 triggerMessage.channel.send(formattedMessage).catch(() => null);
             }
         }
@@ -176,11 +172,25 @@ client.on('interactionCreate', async (interaction) => {
 
     const { commandName } = interaction;
 
-    if (commandName === 'rank') {
-        const xp = xpData[interaction.user.id] || 0;
-        return interaction.reply({ content: `⚔️ **${interaction.user.username}**, tu as actuellement **${xp} XP**. Continue comme ça !`, ephemeral: true });
+    // PROTECTION RENDER/DISCORD : On demande un délai pour éviter l'erreur "L'application ne répond plus"
+    try {
+        if (commandName === 'rank') {
+            await interaction.deferReply({ ephemeral: true });
+        } else {
+            await interaction.deferReply();
+        }
+    } catch (err) {
+        console.error("Erreur lors du deferReply:", err);
+        return;
     }
 
+    // --- COMMANDE RANK ---
+    if (commandName === 'rank') {
+        const xp = xpData[interaction.user.id] || 0;
+        return interaction.editReply({ content: `⚔️ **${interaction.user.username}**, tu as actuellement **${xp} XP**. Continue comme ça !` });
+    }
+
+    // --- COMMANDE ADDXP ---
     if (commandName === 'addxp') {
         const cible = interaction.options.getUser('cible');
         const montant = interaction.options.getNumber('montant');
@@ -189,13 +199,13 @@ client.on('interactionCreate', async (interaction) => {
         xpData[cible.id] += montant;
         saveXp();
 
-        await interaction.reply({ content: `✨ **${montant} XP** ont été ajoutés à <@${cible.id}> !` });
+        await interaction.editReply({ content: `✨ **${montant} XP** ont été ajoutés à <@${cible.id}> !` });
         
-        // On passe un faux objet message ici pour forcer la vérification de niveau lors d'un ajout manuel d'XP
         const fakeMessage = { channel: interaction.channel, author: cible };
         await updateRanksAndTop10(interaction.guild, fakeMessage);
     }
 
+    // --- COMMANDE RESETXP ---
     if (commandName === 'resetxp') {
         const subcommand = interaction.options.getSubcommand();
 
@@ -203,12 +213,12 @@ client.on('interactionCreate', async (interaction) => {
             const cible = interaction.options.getUser('cible');
             xpData[cible.id] = 0;
             saveXp();
-            await interaction.reply({ content: `🔄 L'XP de <@${cible.id}> a été remise à **0**.` });
+            await interaction.editReply({ content: `🔄 L'XP de <@${cible.id}> a été remise à **0**.` });
         } 
         else if (subcommand === 'tout') {
             xpData = {};
             saveXp();
-            await interaction.reply({ content: `🚨 **🚨 L'XP de TOUT LE SERVEUR a été réinitialisée par un administrateur !**` });
+            await interaction.editReply({ content: `🚨 **🚨 L'XP de TOUT LE SERVEUR a été réinitialisée par un administrateur !**` });
         }
         await updateRanksAndTop10(interaction.guild);
     }
@@ -251,7 +261,6 @@ client.on('messageCreate', async (message) => {
     xpData[authorId] += 0.5;
     saveXp();
 
-    // On donne le message actuel à la fonction pour qu'elle puisse y répondre en cas de Level Up
     await updateRanksAndTop10(message.guild, message);
 });
 
