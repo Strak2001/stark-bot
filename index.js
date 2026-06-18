@@ -59,7 +59,7 @@ function saveXp() {
 // --- SUIVI DE L'ANTI-SPAM ---
 let spamTracker = {};
 
-// --- MISE À JOUR DES RÔLES, TOP 10 ET VÉRIFICATION LEVEL UP ---
+// --- MISE À ROYLES, TOP 10 ET VÉRIFICATION LEVEL UP ---
 async function updateRanksAndTop10(guild, triggerMessage = null) {
     if (!guild) return;
 
@@ -153,6 +153,12 @@ const commands = [
 client.once('ready', async () => {
     console.log(`Bot connecté en tant que ${client.user.tag}!`);
 
+    // --- FORCE LE POINT VERT (EN LIGNE) ET AJOUTE UNE ACTIVITÉ ---
+    client.user.setPresence({
+        activities: [{ name: 'le Hueco Mundo ⚔️', type: 3 }], // Type 3 = "Regarde..."
+        status: 'online'
+    });
+
     const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
     try {
         console.log('Mise à jour des commandes slash (/) lancée...');
@@ -172,7 +178,6 @@ client.on('interactionCreate', async (interaction) => {
 
     const { commandName } = interaction;
 
-    // PROTECTION RENDER/DISCORD : On demande un délai pour éviter l'erreur "L'application ne répond plus"
     try {
         if (commandName === 'rank') {
             await interaction.deferReply({ ephemeral: true });
